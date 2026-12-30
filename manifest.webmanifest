@@ -1,0 +1,16 @@
+{
+  "name": "ZenPop 禪泡泡",
+  "short_name": "ZenPop",
+  "description": "Tap. Pop. Breathe. A one-tap zen bubble game with generative music. No ads, no pressure.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0e1a",
+  "theme_color": "#0a0e1a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

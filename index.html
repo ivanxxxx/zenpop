@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="ZenPop 禪泡泡 — the most relaxing one-tap bubble game. Pop bubbles, build flow, unlock dreamy worlds. No ads. No pressure. Just pops.">
+<meta property="og:title" content="ZenPop 禪泡泡">
+<meta property="og:description" content="Tap. Pop. Breathe. A one-tap zen bubble game with generative music.">
+<meta property="og:image" content="og-image.png">
+<title>ZenPop 禪泡泡 — Tap. Pop. Breathe.</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#0a0e1a; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang TC","Noto Sans TC",sans-serif; }
+  #app { position:fixed; inset:0; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  .screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            color:#e8ecf5; text-align:center; padding:24px; z-index:10;
+            background:radial-gradient(ellipse at 50% 30%, rgba(30,40,80,.55), rgba(8,10,22,.88));
+            backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+            transition:opacity .45s ease; }
+  .screen.hidden { opacity:0; pointer-events:none; }
+
+  .logo { font-size:52px; font-weight:800; letter-spacing:2px;
+          background:linear-gradient(135deg,#7dd3fc,#c4b5fd,#f9a8d4);
+          -webkit-background-clip:text; background-clip:text; color:transparent;
+          text-shadow:0 0 40px rgba(125,211,252,.25); }
+  .logo-cn { font-size:20px; letter-spacing:14px; margin-top:6px; color:#9fb0d0; font-weight:300; }
+  .tagline { margin-top:18px; font-size:15px; color:#8fa0c0; letter-spacing:1px; }
+
+  .btn { margin-top:14px; width:min(320px,80vw); padding:16px 20px; border:none; border-radius:18px;
+         font-size:17px; font-weight:700; letter-spacing:1px; cursor:pointer; color:#0a0e1a;
+         background:linear-gradient(135deg,#7dd3fc,#a5b4fc); box-shadow:0 6px 24px rgba(125,211,252,.35);
+         transition:transform .12s ease, box-shadow .12s ease; }
+  .btn:active { transform:scale(.96); }
+  .btn.secondary { background:rgba(255,255,255,.08); color:#cdd8ee; box-shadow:none;
+                   border:1px solid rgba(255,255,255,.18); font-weight:600; }
+  .btn.small { width:auto; padding:10px 22px; font-size:14px; border-radius:14px; }
+
+  .stats { margin-top:22px; display:flex; gap:26px; font-size:13px; color:#7f90b2; }
+  .stats b { display:block; font-size:20px; color:#cdd8ee; margin-top:2px; }
+
+  .themes { margin-top:20px; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; max-width:340px; }
+  .theme-dot { width:44px; height:44px; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer;
+               position:relative; transition:transform .12s ease; }
+  .theme-dot:active { transform:scale(.9); }
+  .theme-dot.locked { filter:grayscale(.9) brightness(.5); }
+  .theme-dot.active { border-color:#fff; box-shadow:0 0 14px rgba(255,255,255,.5); }
+  .theme-dot .lock { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+                     font-size:14px; }
+
+  #hud { position:absolute; top:0; left:0; right:0; padding:calc(14px + env(safe-area-inset-top)) 18px 0;
+         display:flex; justify-content:space-between; align-items:flex-start; z-index:5; pointer-events:none; }
+  #hud .score { font-size:34px; font-weight:800; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.5); }
+  #hud .combo { font-size:15px; font-weight:700; color:#fbbf24; text-shadow:0 0 12px rgba(251,191,36,.6);
+                opacity:0; transition:opacity .2s; }
+  #hud .combo.on { opacity:1; }
+  #hud .timer { font-size:22px; font-weight:700; color:#cdd8ee; text-shadow:0 2px 8px rgba(0,0,0,.5); }
+  #hud .timer.low { color:#f87171; }
+  #pauseBtn { pointer-events:auto; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2);
+              color:#cdd8ee; border-radius:12px; padding:8px 14px; font-size:13px; cursor:pointer; }
+
+  #flowBanner { position:absolute; top:38%; left:0; right:0; text-align:center; z-index:6; pointer-events:none;
+                font-size:26px; font-weight:800; letter-spacing:6px; color:#fcd34d;
+                text-shadow:0 0 30px rgba(252,211,77,.8); opacity:0; transition:opacity .5s; }
+  #flowBanner.on { opacity:1; }
+
+  .result-score { font-size:64px; font-weight:800; color:#fff; margin-top:8px;
+                  text-shadow:0 0 40px rgba(125,211,252,.4); }
+  .result-label { font-size:14px; letter-spacing:3px; color:#8fa0c0; text-transform:uppercase; }
+  .new-best { margin-top:10px; font-size:16px; font-weight:700; color:#fbbf24;
+              animation:pulse 1.2s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.7;transform:scale(1.06)} }
+
+  .sound-toggle { position:absolute; bottom:calc(18px + env(safe-area-inset-bottom)); right:18px; z-index:11;
+                  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15); color:#9fb0d0;
+                  border-radius:50%; width:46px; height:46px; font-size:20px; cursor:pointer; }
+  .hint { margin-top:26px; font-size:12px; color:#5d6b88; letter-spacing:1px; }
+  .streak-badge { margin-top:16px; font-size:13px; color:#fbbf24; }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" style="display:none">
+    <div>
+      <div class="score" id="scoreEl">0</div>
+      <div class="combo" id="comboEl">COMBO x1</div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+      <div class="timer" id="timerEl" style="display:none">60</div>
+      <button id="pauseBtn">End</button>
+    </div>
+  </div>
+  <div id="flowBanner">✦ FLOW ✦</div>
+
+  <!-- HOME -->
+  <div class="screen" id="homeScreen">
+    <div class="logo">ZenPop</div>
+    <div class="logo-cn">禪 泡 泡</div>
+    <div class="tagline">Tap. Pop. Breathe.</div>
+    <button class="btn" id="btnZen">🌊 &nbsp;Zen Mode — endless calm</button>
+    <button class="btn secondary" id="btnBlitz">⚡ &nbsp;Blitz — 60s score attack</button>
+    <div class="themes" id="themeRow"></div>
+    <div class="stats">
+      <div>Zen best<b id="bestZen">0</b></div>
+      <div>Blitz best<b id="bestBlitz">0</b></div>
+      <div>Total pops<b id="totalPops">0</b></div>
+    </div>
+    <div class="streak-badge" id="streakBadge"></div>
+    <div class="hint">no ads · no timers in zen · offline ready</div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen hidden" id="resultScreen">
+    <div class="result-label" id="resultMode">ZEN SESSION</div>
+    <div class="result-score" id="resultScore">0</div>
+    <div class="new-best hidden" id="newBest">★ NEW BEST ★</div>
+    <button class="btn" id="btnAgain">Play again</button>
+    <button class="btn secondary" id="btnHome">Home</button>
+  </div>
+
+  <button class="sound-toggle" id="soundBtn">🔊</button>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   ZenPop 禪泡泡 — a one-tap zen bubble game
+   Single-file, no dependencies, offline-first PWA.
+   ============================================================ */
+
+// ---------- storage helpers (private-mode safe) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+// ---------- themes ----------
+const THEMES = [
+  { id:"ocean",  name:"Ocean",  req:0,      bg:["#0a1628","#0e2a4a"], bubble:[190,210,230], accent:"#7dd3fc" },
+  { id:"sunset", name:"Sunset", req:5000,   bg:["#1a0f2e","#3d1435"], bubble:[15,35,330],   accent:"#fb923c" },
+  { id:"aurora", name:"Aurora", req:20000,  bg:["#04121f","#0a2e26"], bubble:[140,160,280], accent:"#34d399" },
+  { id:"forest", name:"Forest", req:50000,  bg:["#0d1a0f","#1e3320"], bubble:[90,110,60],   accent:"#a3e635" },
+  { id:"nebula", name:"Nebula", req:100000, bg:["#120a24","#2a1045"], bubble:[270,290,310], accent:"#c084fc" }
+];
+
+// ---------- state ----------
+const S = {
+  mode: null,            // 'zen' | 'blitz'
+  running: false,
+  score: 0,
+  combo: 0,
+  comboTimer: 0,
+  flow: false,
+  timeLeft: 60,
+  bubbles: [],
+  particles: [],
+  ripples: [],
+  floaters: [],          // floating score texts
+  spawnTimer: 0,
+  theme: store.get("zenpop_theme", "ocean"),
+  sound: store.get("zenpop_sound", true),
+  bestZen: store.get("zenpop_best_zen", 0),
+  bestBlitz: store.get("zenpop_best_blitz", 0),
+  totalPops: store.get("zenpop_total_pops", 0),
+  totalScore: store.get("zenpop_total_score", 0)
+};
+
+// ---------- canvas ----------
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+// ---------- audio (WebAudio, all synthesized) ----------
+const AudioEngine = {
+  ctx: null, master: null, padGain: null, padOscs: [],
+  // C major pentatonic — every note consonates with every other = always relaxing
+  scale: [0, 2, 4, 7, 9],
+  base: 261.63, // C4
+  ensure() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.5;
+    this.master.connect(this.ctx.destination);
+    this.startPad();
+  },
+  startPad() {
+    // gentle ambient drone: two detuned sines through a slow LFO
+    const c = this.ctx;
+    this.padGain = c.createGain(); this.padGain.gain.value = 0.0;
+    const filt = c.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 400;
+    this.padGain.connect(filt); filt.connect(this.master);
+    [65.41, 98.0, 130.81].forEach((f, i) => {
+      const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f;
+      const g = c.createGain(); g.gain.value = i === 0 ? 0.5 : 0.25;
+      o.connect(g); g.connect(this.padGain); o.start();
+      this.padOscs.push(o);
+    });
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.08;
+    const lfoG = c.createGain(); lfoG.gain.value = 0.015;
+    lfo.connect(lfoG); lfoG.connect(this.padGain.gain); lfo.start();
+  },
+  padOn() { if (this.padGain) this.padGain.gain.setTargetAtTime(0.05, this.ctx.currentTime, 1.5); },
+  padOff() { if (this.padGain) this.padGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.8); },
+  note(freq, dur, vol, type) {
+    if (!this.ctx || !S.sound) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = type || "sine"; o.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + dur + 0.05);
+  },
+  pop(combo, golden, flow) {
+    if (!this.ctx || !S.sound) return;
+    const step = this.scale[combo % 5];
+    const oct = Math.min(2, Math.floor(combo / 5));
+    const f = this.base * Math.pow(2, (step + oct * 12) / 12);
+    this.note(f, 0.5, 0.22, "sine");
+    this.note(f * 2, 0.3, 0.06, "sine");           // soft octave shimmer
+    if (flow) this.note(f * 1.5, 0.45, 0.08, "triangle"); // flow harmony
+    if (golden) { this.note(f * 3, 0.6, 0.1, "sine"); this.note(f * 4, 0.4, 0.05, "sine"); }
+  },
+  click() { this.note(880, 0.08, 0.05, "triangle"); }
+};
+
+// ---------- bubbles ----------
+function theme() { return THEMES.find(t => t.id === S.theme) || THEMES[0]; }
+function unlockedThemes() {
+  return THEMES.filter(t => S.totalScore >= t.req);
+}
+function spawnBubble() {
+  const t = theme();
+  const r = 26 + Math.random() * 30;
+  const golden = Math.random() < 0.07;
+  S.bubbles.push({
+    x: r + Math.random() * (W - r * 2),
+    y: H + r + 10,
+    r,
+    vy: -(22 + Math.random() * 26),
+    wobA: 12 + Math.random() * 22,
+    wobF: 0.4 + Math.random() * 0.7,
+    phase: Math.random() * Math.PI * 2,
+    hue: t.bubble[Math.floor(Math.random() * t.bubble.length)] + (Math.random() * 20 - 10),
+    golden,
+    born: performance.now()
+  });
+}
+function popBubble(b, px, py) {
+  const t = theme();
+  const mult = 1 + Math.min(S.combo, 30) * 0.1;
+  const flowMult = S.flow ? 2 : 1;
+  const pts = Math.round((b.golden ? 50 : 10) * mult * flowMult);
+  S.score += pts;
+  S.totalScore += pts;
+  S.totalPops++;
+  store.set("zenpop_total_score", S.totalScore);
+  store.set("zenpop_total_pops", S.totalPops);
+
+  S.combo++;
+  S.comboTimer = 1.5;
+  const wasFlow = S.flow;
+  S.flow = S.combo >= 12;
+  if (S.flow && !wasFlow) {
+    document.getElementById("flowBanner").classList.add("on");
+    setTimeout(() => document.getElementById("flowBanner").classList.remove("on"), 1600);
+  }
+
+  AudioEngine.pop(S.combo - 1, b.golden, S.flow);
+  if (navigator.vibrate) { try { navigator.vibrate(b.golden ? [18, 30, 18] : 12); } catch (e) {} }
+
+  // particles
+  const n = b.golden ? 26 : 14;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 160;
+    S.particles.push({
+      x: b.x, y: b.y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30,
+      life: 0.6 + Math.random() * 0.5, maxLife: 1.1,
+      hue: b.golden ? 48 : b.hue, r: 2 + Math.random() * 3.5
+    });
+  }
+  S.ripples.push({ x: b.x, y: b.y, r: b.r * 0.6, maxR: b.r * (b.golden ? 4 : 2.6), life: 1 });
+  S.floaters.push({ x: b.x, y: b.y, txt: "+" + pts, life: 1, golden: b.golden });
+
+  updateHud();
+}
+
+// ---------- input ----------
+function handleTap(px, py) {
+  if (!S.running) return;
+  let best = null, bestD = 1e9;
+  for (const b of S.bubbles) {
+    const d = Math.hypot(b.x - px, b.y - py);
+    if (d < b.r * 1.35 && d < bestD) { best = b; bestD = d; }
+  }
+  if (best) {
+    S.bubbles.splice(S.bubbles.indexOf(best), 1);
+    popBubble(best, px, py);
+  } else {
+    // gentle miss feedback — tiny ripple, no penalty (relaxing!)
+    S.ripples.push({ x: px, y: py, r: 4, maxR: 30, life: 0.5 });
+  }
+}
+cv.addEventListener("pointerdown", e => {
+  AudioEngine.ensure();
+  handleTap(e.clientX, e.clientY);
+});
+
+// ---------- game loop ----------
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  update(dt);
+  render(now);
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // background bubbles on menus too (ambient)
+  if (!S.running) {
+    S.spawnTimer -= dt;
+    if (S.spawnTimer <= 0 && S.bubbles.length < 7) { spawnBubble(); S.spawnTimer = 1.6 + Math.random(); }
+    for (const b of S.bubbles) {
+      b.y += b.vy * 0.4 * dt;
+      b.x += Math.sin(now01() * b.wobF + b.phase) * b.wobA * dt * 0.4;
+    }
+    S.bubbles = S.bubbles.filter(b => b.y > -b.r * 2);
+  } else {
+    // spawning scales with session length (adaptive, keeps it fresh)
+    S.spawnTimer -= dt;
+    const maxB = 10 + Math.min(6, Math.floor(S.score / 800));
+    if (S.spawnTimer <= 0 && S.bubbles.length < maxB) {
+      spawnBubble();
+      S.spawnTimer = Math.max(0.35, 1.1 - S.score / 20000);
+    }
+    for (const b of S.bubbles) {
+      b.y += b.vy * dt;
+      b.x += Math.sin(now01() * b.wobF + b.phase) * b.wobA * dt;
+    }
+    S.bubbles = S.bubbles.filter(b => b.y > -b.r * 2);
+
+    // combo decay
+    if (S.combo > 0) {
+      S.comboTimer -= dt;
+      if (S.comboTimer <= 0) { S.combo = 0; S.flow = false; updateHud(); }
+    }
+
+    // blitz timer
+    if (S.mode === "blitz") {
+      S.timeLeft -= dt;
+      const el = document.getElementById("timerEl");
+      const s = Math.max(0, Math.ceil(S.timeLeft));
+      el.textContent = s;
+      el.classList.toggle("low", s <= 10);
+      if (S.timeLeft <= 0) endGame();
+    }
+  }
+
+  // particles / ripples / floaters always animate
+  for (const p of S.particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.life -= dt;
+  }
+  S.particles = S.particles.filter(p => p.life > 0);
+  for (const r of S.ripples) { r.r += (r.maxR - r.r) * 6 * dt; r.life -= dt * 1.6; }
+  S.ripples = S.ripples.filter(r => r.life > 0);
+  for (const f of S.floaters) { f.y -= 46 * dt; f.life -= dt * 1.1; }
+  S.floaters = S.floaters.filter(f => f.life > 0);
+}
+let _t0 = performance.now();
+function now01() { return (performance.now() - _t0) / 1000; }
+
+// ---------- render ----------
+function render(now) {
+  const t = theme();
+  // bg gradient
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, t.bg[0]); g.addColorStop(1, t.bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // flow bloom
+  if (S.flow && S.running) {
+    const rg = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, "rgba(252,211,77,0.10)");
+    rg.addColorStop(1, "rgba(252,211,77,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+
+  // bubbles
+  for (const b of S.bubbles) {
+    const pulse = 1 + Math.sin(now / 300 + b.phase) * 0.04;
+    const r = b.r * pulse;
+    ctx.save();
+    // glow
+    ctx.shadowColor = b.golden ? "rgba(251,191,36,.8)" : `hsla(${b.hue},85%,70%,.55)`;
+    ctx.shadowBlur = b.golden ? 26 : 16;
+    // body
+    const bg = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.35, r * 0.1, b.x, b.y, r);
+    if (b.golden) {
+      bg.addColorStop(0, "rgba(254,243,199,.95)");
+      bg.addColorStop(0.5, "rgba(251,191,36,.55)");
+      bg.addColorStop(1, "rgba(217,119,6,.28)");
+    } else {
+      bg.addColorStop(0, `hsla(${b.hue},90%,85%,.85)`);
+      bg.addColorStop(0.55, `hsla(${b.hue},85%,65%,.4)`);
+      bg.addColorStop(1, `hsla(${b.hue},80%,55%,.16)`);
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    // rim
+    ctx.strokeStyle = b.golden ? "rgba(253,230,138,.9)" : `hsla(${b.hue},90%,80%,.5)`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
+    // highlight
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath(); ctx.ellipse(b.x - r * 0.35, b.y - r * 0.42, r * 0.16, r * 0.1, -0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // ripples
+  for (const r of S.ripples) {
+    ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, r.life) * 0.5})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+  }
+  // particles
+  for (const p of S.particles) {
+    ctx.fillStyle = `hsla(${p.hue},90%,70%,${Math.max(0, p.life / p.maxLife)})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (p.life / p.maxLife), 0, Math.PI * 2); ctx.fill();
+  }
+  // floaters
+  ctx.textAlign = "center";
+  for (const f of S.floaters) {
+    ctx.font = `700 ${f.golden ? 22 : 17}px -apple-system,sans-serif`;
+    ctx.fillStyle = f.golden ? `rgba(251,191,36,${f.life})` : `rgba(255,255,255,${f.life * 0.9})`;
+    ctx.fillText(f.txt, f.x, f.y);
+  }
+}
+
+// ---------- HUD / screens ----------
+const $ = id => document.getElementById(id);
+function updateHud() {
+  $("scoreEl").textContent = S.score;
+  const c = $("comboEl");
+  if (S.combo >= 2) {
+    c.textContent = "COMBO x" + (1 + Math.min(S.combo, 30) * 0.1).toFixed(1) + (S.flow ? " ✦" : "");
+    c.classList.add("on");
+  } else c.classList.remove("on");
+}
+function showScreen(id) {
+  for (const s of ["homeScreen", "resultScreen"]) $(s).classList.toggle("hidden", s !== id);
+  $("hud").style.display = id ? "none" : "flex";
+}
+function startGame(mode) {
+  AudioEngine.ensure(); AudioEngine.padOn(); AudioEngine.click();
+  S.mode = mode; S.running = true;
+  S.score = 0; S.combo = 0; S.flow = false; S.comboTimer = 0;
+  S.bubbles = []; S.particles = []; S.ripples = []; S.floaters = [];
+  S.spawnTimer = 0.3;
+  S.timeLeft = 60;
+  updateStreak();
+  $("timerEl").style.display = mode === "blitz" ? "block" : "none";
+  $("timerEl").textContent = "60";
+  showScreen(null);
+  updateHud();
+}
+function endGame() {
+  if (!S.running) return;
+  S.running = false;
+  AudioEngine.padOff();
+  const isBest = S.score > (S.mode === "zen" ? S.bestZen : S.bestBlitz);
+  if (S.mode === "zen") { S.bestZen = Math.max(S.bestZen, S.score); store.set("zenpop_best_zen", S.bestZen); }
+  else { S.bestBlitz = Math.max(S.bestBlitz, S.score); store.set("zenpop_best_blitz", S.bestBlitz); }
+  $("resultMode").textContent = S.mode === "zen" ? "ZEN SESSION" : "BLITZ · 60s";
+  $("resultScore").textContent = S.score;
+  $("newBest").classList.toggle("hidden", !isBest);
+  showScreen("resultScreen");
+  refreshHome();
+}
+function refreshHome() {
+  $("bestZen").textContent = S.bestZen;
+  $("bestBlitz").textContent = S.bestBlitz;
+  $("totalPops").textContent = S.totalPops;
+  renderThemes();
+  renderStreak();
+}
+function renderThemes() {
+  const row = $("themeRow"); row.innerHTML = "";
+  for (const t of THEMES) {
+    const d = document.createElement("div");
+    d.className = "theme-dot" + (S.totalScore >= t.req ? "" : " locked") + (S.theme === t.id ? " active" : "");
+    d.style.background = `linear-gradient(135deg, ${t.bg[1]}, ${t.accent})`;
+    d.title = t.name + (S.totalScore < t.req ? ` (unlock at ${t.req} total score)` : "");
+    if (S.totalScore < t.req) { const l = document.createElement("span"); l.className = "lock"; l.textContent = "🔒"; d.appendChild(l); }
+    d.addEventListener("click", () => {
+      if (S.totalScore < t.req) { AudioEngine.ensure(); AudioEngine.click(); return; }
+      S.theme = t.id; store.set("zenpop_theme", t.id);
+      document.querySelector('meta[name="theme-color"]').setAttribute("content", t.bg[0]);
+      renderThemes(); AudioEngine.click();
+    });
+    row.appendChild(d);
+  }
+}
+function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function updateStreak() {
+  const st = store.get("zenpop_streak", { last: "", count: 0 });
+  const today = todayStr();
+  if (st.last === today) return;
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  const yest = y.getFullYear() + "-" + String(y.getMonth() + 1).padStart(2, "0") + "-" + String(y.getDate()).padStart(2, "0");
+  st.count = st.last === yest ? st.count + 1 : 1;
+  st.last = today;
+  store.set("zenpop_streak", st);
+}
+function renderStreak() {
+  const st = store.get("zenpop_streak", { last: "", count: 0 });
+  $("streakBadge").textContent = st.count > 0 ? "🔥 " + st.count + "-day streak" : "";
+}
+
+// ---------- wiring ----------
+$("btnZen").addEventListener("click", () => startGame("zen"));
+$("btnBlitz").addEventListener("click", () => startGame("blitz"));
+$("btnAgain").addEventListener("click", () => startGame(S.mode));
+$("btnHome").addEventListener("click", () => { AudioEngine.click(); showScreen("homeScreen"); refreshHome(); });
+$("pauseBtn").addEventListener("click", () => { AudioEngine.click(); endGame(); });
+$("soundBtn").addEventListener("click", () => {
+  S.sound = !S.sound; store.set("zenpop_sound", S.sound);
+  $("soundBtn").textContent = S.sound ? "🔊" : "🔇";
+  if (S.sound) { AudioEngine.ensure(); AudioEngine.click(); }
+});
+$("soundBtn").textContent = S.sound ? "🔊" : "🔇";
+
+// keyboard for desktop testing
+window.addEventListener("keydown", e => { if (e.code === "Escape" && S.running) endGame(); });
+
+// ---------- boot ----------
+document.querySelector('meta[name="theme-color"]').setAttribute("content", theme().bg[0]);
+refreshHome();
+showScreen("homeScreen");
+requestAnimationFrame(loop);
+
+// PWA service worker
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
